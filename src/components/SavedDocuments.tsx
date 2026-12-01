@@ -43,6 +43,8 @@ function formatImporte(importe: string | null, moneda: string | null) {
 
 export default function SavedDocuments({ refreshKey }: { refreshKey: number }) {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [deletingIds, setDeletingIds] = useState<Set<number>>(() => new Set());
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,6 +60,33 @@ export default function SavedDocuments({ refreshKey }: { refreshKey: number }) {
       });
     return () => controller.abort();
   }, [refreshKey]);
+
+  const eliminar = async (documento: Documento) => {
+    if (!window.confirm(`¿Eliminar "${documento.filename}"? Se borrarán también sus datos y fragmentos asociados. Esta acción no se puede deshacer.`)) {
+      return;
+    }
+
+    setDeleteError(null);
+    setDeletingIds((ids) => new Set(ids).add(documento.id));
+    try {
+      const res = await fetch(`/api/documents/${documento.id}`, { method: "DELETE" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? `Error ${res.status}`);
+      setState((current) =>
+        current.status === "ready"
+          ? { status: "ready", documentos: current.documentos.filter((d) => d.id !== documento.id) }
+          : current,
+      );
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Error desconocido");
+    } finally {
+      setDeletingIds((ids) => {
+        const next = new Set(ids);
+        next.delete(documento.id);
+        return next;
+      });
+    }
+  };
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="guardados-titulo">
@@ -76,6 +105,11 @@ export default function SavedDocuments({ refreshKey }: { refreshKey: number }) {
       {state.status === "error" && (
         <p role="alert" className="text-sm text-red-600">
           {state.message}
+        </p>
+      )}
+      {deleteError && (
+        <p role="alert" className="text-sm text-red-600">
+          {deleteError}
         </p>
       )}
       {state.status === "ready" && state.documentos.length === 0 && (
@@ -97,6 +131,7 @@ export default function SavedDocuments({ refreshKey }: { refreshKey: number }) {
                   Fragm.
                 </th>
                 <th className="px-4 py-2.5 font-medium">Guardado</th>
+                <th className="px-4 py-2.5 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -128,6 +163,17 @@ export default function SavedDocuments({ refreshKey }: { refreshKey: number }) {
                   <td className="px-4 py-2.5 text-right tabular-nums">{d.fragmentos}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-zinc-500">
                     {fechaHora.format(new Date(d.created_at))}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => eliminar(d)}
+                      disabled={deletingIds.has(d.id)}
+                      aria-label={`Eliminar ${d.filename}`}
+                      className="rounded-lg border border-red-300 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-wait disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
+                    >
+                      {deletingIds.has(d.id) ? "Eliminando…" : "Eliminar"}
+                    </button>
                   </td>
                 </tr>
               ))}

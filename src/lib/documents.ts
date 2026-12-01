@@ -173,3 +173,8 @@ export async function obtenerArchivo(id: number) {
   );
   return rows[0] ?? null;
 }
+
+export async function eliminarDocumento(id: number): Promise<boolean> {
+  const { rowCount } = await pool.query(`DELETE FROM documents WHERE id = $1`, [id]);
+  return rowCount === 1;
+}

@@ -360,7 +360,19 @@ export default function DocumentForm({
               ))}
             </select>
           </div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{doc.resumen}</p>
+          {doc.resumen && (
+            <details className="min-w-0 text-sm text-zinc-600 dark:text-zinc-400">
+              <summary className="cursor-pointer rounded-md hover:text-zinc-900 dark:hover:text-zinc-200">
+                <span className="line-clamp-2 break-words">{doc.resumen}</span>
+                <span className="mt-1 inline-block text-xs text-indigo-600 dark:text-indigo-400">
+                  Ver resumen completo
+                </span>
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 dark:bg-zinc-900">
+                {doc.resumen}
+              </p>
+            </details>
+          )}
         </div>
 
         {doc.tipo_documento === "factura" && <FacturaForm />}
